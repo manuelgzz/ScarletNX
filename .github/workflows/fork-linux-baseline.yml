@@ -1,0 +1,43 @@
+name: Fork Linux baseline
+on:
+  push:
+    branches: [ci/baseline-linux]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  baseline:
+    if: github.repository == 'manuelgzz/ScarletNX'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    container: ghcr.io/pkgforge-dev/archlinux:latest
+    steps:
+      - run: pacman -Syuu --noconfirm --needed git github-cli
+      - uses: actions/checkout@v7
+        with:
+          ref: c2057750a376efca3f983cdadb2c5ad6b060ab1f
+          fetch-depth: 0
+      - uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd
+        env:
+          QUICK_SHARUN: https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/288605453d098f4b3c22c8fbdc5761d427865871/useful-tools/quick-sharun.sh
+          DEBLOATED_PACKAGES: https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/288605453d098f4b3c22c8fbdc5761d427865871/useful-tools/get-debloated-pkgs.sh
+          MAKE_AUR_PACKAGE: https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/ab06090c5b7946beb6efb04b9feea39362f6898e/useful-tools/make-aur-package.sh
+      - run: scripts/ci/linux.sh packaging_check
+      - run: scripts/ci/linux.sh build_tools
+      - run: scripts/ci/linux.sh release
+        env:
+          ARCH: x86_64
+          LTO: 'ON'
+      - run: scripts/make-appimage.sh
+        env:
+          GITHUB_REF_TYPE: tag
+      - run: sha256sum dist/ScarletNX-linux-x86_64.AppImage > dist/ScarletNX-linux-x86_64.AppImage.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ScarletNX-baseline-x86_64
+          path: dist/*.AppImage*
+      - name: Publish baseline only in fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create baseline-linux-x86_64 dist/*.AppImage* --repo manuelgzz/ScarletNX --target c2057750a376efca3f983cdadb2c5ad6b060ab1f --title "Linux x86-64 baseline" --notes "Unmodified source c2057750a376efca3f983cdadb2c5ad6b060ab1f; original ThinLTO build. Reference for Bazzite comparisons."

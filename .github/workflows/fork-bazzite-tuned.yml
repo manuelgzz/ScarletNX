@@ -1,0 +1,46 @@
+name: Fork Bazzite tuned
+on:
+  push:
+    branches: [codex/bazzite-optimization]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tuned:
+    if: github.repository == 'manuelgzz/ScarletNX'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    container: ghcr.io/pkgforge-dev/archlinux:latest
+    steps:
+      - run: pacman -Syuu --noconfirm --needed git github-cli
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd
+        env:
+          QUICK_SHARUN: https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/288605453d098f4b3c22c8fbdc5761d427865871/useful-tools/quick-sharun.sh
+          DEBLOATED_PACKAGES: https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/288605453d098f4b3c22c8fbdc5761d427865871/useful-tools/get-debloated-pkgs.sh
+          MAKE_AUR_PACKAGE: https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/ab06090c5b7946beb6efb04b9feea39362f6898e/useful-tools/make-aur-package.sh
+      - run: scripts/ci/linux.sh packaging_check
+      - run: scripts/ci/linux.sh build_tools
+      - run: scripts/ci/linux.sh release
+        env:
+          ARCH: x86_64
+          LTO: 'ON'
+          CFLAGS: -mtune=znver5
+          CXXFLAGS: -mtune=znver5
+      - name: Verify Zen 5 tuning is in compile commands
+        run: grep -q -- '-mtune=znver5' build/default/compile_commands.json
+      - run: scripts/make-appimage.sh
+        env:
+          GITHUB_REF_TYPE: tag
+      - run: sha256sum dist/ScarletNX-linux-x86_64.AppImage > dist/ScarletNX-linux-x86_64.AppImage.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ScarletNX-bazzite-tuned-x86_64
+          path: dist/*.AppImage*
+      - name: Publish tuned build only in fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create bazzite-tuned-${GITHUB_SHA::7} dist/*.AppImage* --repo manuelgzz/ScarletNX --target "$GITHUB_SHA" --prerelease --title "Bazzite Zen 5 tuning experiment" --notes "ThinLTO plus -mtune=znver5; no ISA requirement increase. Experimental comparison, not a verified performance gain."

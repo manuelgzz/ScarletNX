@@ -389,7 +389,7 @@ setting Vsync
 setting Frame pacing
     key frame_pacing
     int 0 2
-    default 1
+    default 2
     words Timer|Display|Display and hold
     perf
     help With VSync and fps_limit=game: 0 = the game's frames are paced by a timer; 1 = the game's next frame also
@@ -764,7 +764,7 @@ setting GPU pstate
 setting Pipeline threads
     key pipeline_threads
     int 0 32
-    default 0
+    default 4
     startup
     words Auto|#
     perf
@@ -829,7 +829,7 @@ setting NCE
 setting JIT threads
     key jit_threads
     int 0 16
-    default 0
+    default 2
     startup
     words Auto|#
     perf
